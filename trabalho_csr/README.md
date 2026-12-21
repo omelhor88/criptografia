@@ -18,7 +18,7 @@ Administradores e equipamentos nunca comunicam diretamente.
 | `admin.py` | Cliente do administrador: `enviar`, `listar`, `resultado_<id_cmd>`, `cancelar_<id_cmd>`. |
 | `equipamento.py` | Cliente do equipamento: `obter_pendentes`, `reportar_<id_cmd>` (+ `sincronizar`, `ciclo`). |
 | `common.py` | Criptografia, verificação de certificados, validação de instruções, cliente TLS. |
-| `testes.py` | Testes incluindo ataques (56 verificações). |
+| `testes.py` | Testes incluindo ataques (60 verificações). |
 
 ## Execução rápida (demonstração)
 
@@ -106,7 +106,7 @@ python testes.py
 ```
 
 Cria uma instalação temporária, arranca o controlador numa porta livre e executa
-56 verificações: fluxo normal, controlo de acesso, autenticação TLS, ataques de
+60 verificações: fluxo normal, controlo de acesso, autenticação TLS, ataques de
 um controlador malicioso (alterar instrução, redirecionar, forjar, repetir,
 adulterar ou trocar resultados), cancelamento, validação de instruções e
 revogação. Termina com código 0 se tudo passar.
@@ -115,14 +115,20 @@ revogação. Termina com código 0 se tudo passar.
 
 - **Equipamento:** `obter_pendentes` verifica cada comando (cadeia de
   certificados, CRL, assinatura, destinatário), regista-o como executado
-  **antes** de o executar e executa-os por ordem de `timestamp`. O resultado
-  fica guardado localmente até ser enviado com `reportar_<id_cmd>`.
+  **antes** de o executar e executa-os por ordem de `timestamp`. Um bloqueio
+  de ficheiro impede duas instâncias locais de processarem simultaneamente o
+  mesmo estado. O resultado fica guardado localmente até ser enviado com
+  `reportar_<id_cmd>`.
 - **Controlador:** guarda `estado.json` (comandos e resultados cifrados) e
   `auditoria.log` (com as instruções em claro, para auditoria).
 - **Estados:** `pendente` → `executado` (quando o resultado chega ao controlador)
   ou `cancelado`.
-- **Cancelamento:** só é possível enquanto o controlador não receber o resultado.
-  Se o equipamento já tiver obtido o comando, pode executá-lo; nesse caso o
-  reporte é recusado (limitação discutida no relatório).
+- **Cancelamento:** só é possível enquanto o comando ainda não tiver sido
+  disponibilizado ao equipamento. Quando o controlador entrega a lista de
+  pendentes, persiste essa informação e recusa um cancelamento posterior.
+  O estado funcional continua a ser `pendente` até chegar o resultado, como
+  definido no enunciado. Se o equipamento ficar indisponível depois da
+  disponibilização, o comando continua pendente e poderá ser obtido novamente;
+  o registo local anti-replay evita uma segunda execução.
 - Os testes de ataque simulam um controlador malicioso editando
   `estado.json`; o controlador relê esse ficheiro a cada pedido.
