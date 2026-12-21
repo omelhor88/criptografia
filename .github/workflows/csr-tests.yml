@@ -7,6 +7,7 @@ on:
       - ".github/workflows/csr-tests.yml"
   push:
     branches:
+      - "main"
       - "review/correcoes-csr"
     paths:
       - "trabalho_csr/**"
@@ -19,9 +20,6 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.10", "3.13"]
-    defaults:
-      run:
-        working-directory: checkout/trabalho_csr
     steps:
       # Download the source archive through the GitHub API. This avoids
       # relying on the local Git object hash algorithm in the runner.
@@ -44,10 +42,13 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
+        working-directory: checkout/trabalho_csr
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
       - name: Compile Python files
+        working-directory: checkout/trabalho_csr
         run: python -m py_compile admin.py common.py controlador.py equipamento.py setup_pki.py testes.py
       - name: Run end-to-end and security tests
+        working-directory: checkout/trabalho_csr
         run: python testes.py
