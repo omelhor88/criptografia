@@ -74,49 +74,49 @@ class Equipamento:
             return self._obter_pendentes_bloqueado()
 
     def _obter_pendentes_bloqueado(self):
+        try:
+            estado_http, resp = self.cli.pedir("POST", "/equip/obter_pendentes", {})
+        except OSError as e:
+            sys.exit(f"ERRO: não foi possível comunicar com o controlador: {e}")
+        if estado_http != 200:
+            sys.exit(f"ERRO: o controlador recusou o pedido ({estado_http}): "
+                     f"{resp.get('erro')}")
+        itens = resp["comandos"]
+        try:                      # execução pela ordem do timestamp (desempate: id_cmd)
+            itens.sort(key=lambda i: (str(i["timestamp"]), int(i["id_cmd"])))
+        except (KeyError, TypeError, ValueError):
+            sys.exit("ERRO: resposta malformada do controlador")
+        log(f"{len(itens)} comando(s) pendente(s) recebido(s)")
+        for item in itens:
             try:
-                estado_http, resp = self.cli.pedir("POST", "/equip/obter_pendentes", {})
-            except OSError as e:
-                sys.exit(f"ERRO: não foi possível comunicar com o controlador: {e}")
-            if estado_http != 200:
-                sys.exit(f"ERRO: o controlador recusou o pedido ({estado_http}): "
-                         f"{resp.get('erro')}")
-            itens = resp["comandos"]
-            try:                      # execução pela ordem do timestamp (desempate: id_cmd)
-                itens.sort(key=lambda i: (str(i["timestamp"]), int(i["id_cmd"])))
-            except (KeyError, TypeError, ValueError):
-                sys.exit("ERRO: resposta malformada do controlador")
-            log(f"{len(itens)} comando(s) pendente(s) recebido(s)")
-            for item in itens:
-                try:
-                    id_cmd = int(item["id_cmd"])
-                    payload, ce = self.verificar_comando(item)
-                except (c.ErroSeguranca, KeyError, TypeError, ValueError) as e:
-                    log(f"  [REJEITADO] cmd {item.get('id_cmd')}: {e}")
-                    continue
-                chave = f"{payload['id_admin']}:{payload['nonce']}"
-                estado = self._estado()
-                visto = estado["executados"].get(chave)
-                if visto is not None:
-                    if visto["id_cmd"] != id_cmd:
-                        log(f"  [REPETIÇÃO IGNORADA] cmd {id_cmd}: cópia de um comando "
-                            f"já executado (cmd {visto['id_cmd']})")
-                    else:
-                        log(f"  [JÁ EXECUTADO] cmd {id_cmd}: não é executado outra vez")
-                    continue
-                # Marca como executado ANTES de executar (no máximo uma execução,
-                # mesmo que o processo falhe a meio).
-                estado["executados"][chave] = {
-                    "id_cmd": id_cmd, "id_admin": payload["id_admin"],
-                    "instrucao": payload["instrucao"], "cmd_digest": c.digest_cmd(payload),
-                    "cert_cifra": c.cert_para_pem(ce), "resultado": None,
-                    "reportado": False}
-                c.escrever_json(self.f_estado, estado)
-                resultado = self.executar(payload["instrucao"])
-                estado["executados"][chave]["resultado"] = resultado
-                c.escrever_json(self.f_estado, estado)
-                log(f"  [EXECUTADO] cmd {id_cmd} de {payload['id_admin']}: "
-                    f"{payload['instrucao']!r}")
+                id_cmd = int(item["id_cmd"])
+                payload, ce = self.verificar_comando(item)
+            except (c.ErroSeguranca, KeyError, TypeError, ValueError) as e:
+                log(f"  [REJEITADO] cmd {item.get('id_cmd')}: {e}")
+                continue
+            chave = f"{payload['id_admin']}:{payload['nonce']}"
+            estado = self._estado()
+            visto = estado["executados"].get(chave)
+            if visto is not None:
+                if visto["id_cmd"] != id_cmd:
+                    log(f"  [REPETIÇÃO IGNORADA] cmd {id_cmd}: cópia de um comando "
+                        f"já executado (cmd {visto['id_cmd']})")
+                else:
+                    log(f"  [JÁ EXECUTADO] cmd {id_cmd}: não é executado outra vez")
+                continue
+            # Marca como executado ANTES de executar (no máximo uma execução,
+            # mesmo que o processo falhe a meio).
+            estado["executados"][chave] = {
+                "id_cmd": id_cmd, "id_admin": payload["id_admin"],
+                "instrucao": payload["instrucao"], "cmd_digest": c.digest_cmd(payload),
+                "cert_cifra": c.cert_para_pem(ce), "resultado": None,
+                "reportado": False}
+            c.escrever_json(self.f_estado, estado)
+            resultado = self.executar(payload["instrucao"])
+            estado["executados"][chave]["resultado"] = resultado
+            c.escrever_json(self.f_estado, estado)
+            log(f"  [EXECUTADO] cmd {id_cmd} de {payload['id_admin']}: "
+                f"{payload['instrucao']!r}")
 
         # -- reportar -------------------------------------------------------------
     def reportar(self, id_cmd):
@@ -124,32 +124,32 @@ class Equipamento:
             return self._reportar_bloqueado(id_cmd)
 
     def _reportar_bloqueado(self, id_cmd):
-            estado = self._estado()
-            reg = next((r for r in estado["executados"].values()
-                        if r["id_cmd"] == int(id_cmd) and r["resultado"] is not None), None)
-            if reg is None:
-                log(f"  cmd {id_cmd}: não há resultado local para reportar")
-                return False
-            bundle = c.selar_resultado(
-                reg["resultado"],
-                {"id_cmd": reg["id_cmd"], "id_admin": reg["id_admin"],
-                 "id_equipamento": self.id, "cmd_digest": reg["cmd_digest"],
-                 "instrucao": reg["instrucao"]},
-                c.cert_de_pem(reg["cert_cifra"]),
-                c.carregar_chave(self.dir / "sig.key"),
-                c.carregar_cert(self.dir / "sig.crt"))
-            try:
-                est, resp = self.cli.pedir("POST", f"/equip/reportar/{int(id_cmd)}",
-                                           {"bundle": bundle})
-            except OSError as e:
-                sys.exit(f"ERRO: não foi possível comunicar com o controlador: {e}")
-            if est == 200 or (est == 409 and "executado" in str(resp.get("erro"))):
-                reg["reportado"] = True
-                c.escrever_json(self.f_estado, estado)
-                log(f"  [REPORTADO] cmd {id_cmd}")
-                return True
-            log(f"  [FALHOU] cmd {id_cmd}: {est} {resp.get('erro')}")
+        estado = self._estado()
+        reg = next((r for r in estado["executados"].values()
+                    if r["id_cmd"] == int(id_cmd) and r["resultado"] is not None), None)
+        if reg is None:
+            log(f"  cmd {id_cmd}: não há resultado local para reportar")
             return False
+        bundle = c.selar_resultado(
+            reg["resultado"],
+            {"id_cmd": reg["id_cmd"], "id_admin": reg["id_admin"],
+             "id_equipamento": self.id, "cmd_digest": reg["cmd_digest"],
+             "instrucao": reg["instrucao"]},
+            c.cert_de_pem(reg["cert_cifra"]),
+            c.carregar_chave(self.dir / "sig.key"),
+            c.carregar_cert(self.dir / "sig.crt"))
+        try:
+            est, resp = self.cli.pedir("POST", f"/equip/reportar/{int(id_cmd)}",
+                                       {"bundle": bundle})
+        except OSError as e:
+            sys.exit(f"ERRO: não foi possível comunicar com o controlador: {e}")
+        if est == 200 or (est == 409 and "executado" in str(resp.get("erro"))):
+            reg["reportado"] = True
+            c.escrever_json(self.f_estado, estado)
+            log(f"  [REPORTADO] cmd {id_cmd}")
+            return True
+        log(f"  [FALHOU] cmd {id_cmd}: {est} {resp.get('erro')}")
+        return False
     def sincronizar(self):
         self.obter_pendentes()
         for r in sorted(self._estado()["executados"].values(), key=lambda x: x["id_cmd"]):
