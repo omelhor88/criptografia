@@ -104,8 +104,15 @@ class Admin:
                 raise c.ErroSeguranca("comando assinado com um certificado que não é o meu")
             digest = c.digest_cmd(payload)
             local = c.ler_json(self.registo_local, {}).get(str(r["id_cmd"]))
-            if local is not None and local["cmd_digest"] != digest:
+            if local is None:
+                raise c.ErroSeguranca(
+                    "comando inexistente no registo local deste administrador")
+            if local.get("cmd_digest") != digest:
                 raise c.ErroSeguranca("o comando devolvido não é o que enviei")
+            if (local.get("id_equipamento") != payload["id_equipamento"]
+                    or local.get("instrucao") != payload["instrucao"]):
+                raise c.ErroSeguranca(
+                    "os dados do comando não correspondem ao registo local")
             if (payload["id_equipamento"] != r["id_equipamento"]
                     or payload["instrucao"] != r["instrucao"]):
                 raise c.ErroSeguranca("metadados incoerentes com o comando assinado")
