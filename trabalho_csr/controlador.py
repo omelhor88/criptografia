@@ -111,7 +111,8 @@ class Controlador:
         estado["comandos"][str(id_cmd)] = {
             "id_cmd": id_cmd, "id_admin": ident.id, "id_equipamento": equip,
             "instrucao": payload["instrucao"], "timestamp": ts,
-            "estado": "pendente", "resultado": None, "envelope": env}
+            "estado": "pendente", "resultado": None, "envelope": env,
+            "entregue": False, "entregue_em": None}
         self.guardar(estado)
         self.auditar(f"ENVIAR cmd={id_cmd} {ident.id} -> {equip}: {payload['instrucao']!r}")
         return 200, {"id_cmd": id_cmd, "timestamp": ts, "estado": "pendente"}
@@ -144,6 +145,9 @@ class Controlador:
         if cmd["estado"] != "pendente":
             raise ErroHTTP(409, f"só é possível cancelar comandos pendentes "
                                 f"(estado atual: {cmd['estado']})")
+        if cmd.get("entregue", False):
+            raise ErroHTTP(409, "o comando já foi disponibilizado ao equipamento; "
+                                "não é possível garantir o cancelamento")
         cmd["estado"] = "cancelado"
         self.guardar(estado)
         self.auditar(f"CANCELAR cmd={cmd['id_cmd']} por {ident.id}")
@@ -152,10 +156,22 @@ class Controlador:
     # -- operações dos equipamentos ---------------------------------------
     def h_pendentes(self, ident, corpo):
         estado = self.carregar()
-        lista = [{"id_cmd": cmd["id_cmd"], "timestamp": cmd["timestamp"],
-                  "envelope": cmd["envelope"]}
-                 for cmd in estado["comandos"].values()
-                 if cmd["id_equipamento"] == ident.id and cmd["estado"] == "pendente"]
+        lista = []
+        alterado = False
+        for cmd in estado["comandos"].values():
+            if cmd["id_equipamento"] != ident.id or cmd["estado"] != "pendente":
+                continue
+            # A marca é persistida antes de a resposta sair. Assim, um pedido
+            # de cancelamento posterior não pode competir com uma execução já
+            # disponibilizada ao equipamento.
+            if not cmd.get("entregue", False):
+                cmd["entregue"] = True
+                cmd["entregue_em"] = c.agora_iso()
+                alterado = True
+            lista.append({"id_cmd": cmd["id_cmd"], "timestamp": cmd["timestamp"],
+                          "envelope": cmd["envelope"]})
+        if alterado:
+            self.guardar(estado)
         lista.sort(key=lambda x: (x["timestamp"], x["id_cmd"]))
         self.auditar(f"OBTER_PENDENTES {ident.id}: {len(lista)} comando(s)")
         return 200, {"comandos": lista}
