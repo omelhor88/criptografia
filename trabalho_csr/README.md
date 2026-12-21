@@ -109,7 +109,7 @@ Cria uma instalação temporária, arranca o controlador numa porta livre e exec
 59 verificações: fluxo normal, controlo de acesso, autenticação TLS, ataques de
 um controlador malicioso (alterar instrução, redirecionar, forjar, repetir,
 adulterar ou trocar resultados), cancelamento, validação de instruções e
-revogação. Termina com código 0 se tudo passar.
+revogação. Termina com código 0 se tudo passar. O GitHub Actions também executa a compilação e esta bateria em Python 3.10 e 3.13.
 
 ## Notas de funcionamento
 
