@@ -56,7 +56,7 @@ def criar_ca(raiz, dias):
             .serial_number(x509.random_serial_number())
             .not_valid_before(agora - timedelta(minutes=5))
             .not_valid_after(agora + timedelta(days=dias * 5))
-            .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
+            .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True) ## não precisa de CAs intermédias(path_length=0 proibe)
             .add_extension(x509.KeyUsage(
                 digital_signature=False, content_commitment=False,
                 key_encipherment=False, data_encipherment=False,
