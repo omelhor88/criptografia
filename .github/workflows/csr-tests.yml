@@ -21,12 +21,24 @@ jobs:
         python-version: ["3.10", "3.13"]
     defaults:
       run:
-        working-directory: trabalho_csr
+        working-directory: checkout/trabalho_csr
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      # Download the source archive through the GitHub API. This avoids
+      # relying on the local Git object hash algorithm in the runner.
+      - name: Download source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          mkdir -p source
+          curl --fail --location \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/zipball/${SOURCE_SHA}" \
+            -o source.zip
+          unzip -q source.zip -d source
+          root="$(find source -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          mv "$root" checkout
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
