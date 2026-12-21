@@ -31,8 +31,8 @@ python setup_pki.py iniciar
 # 1) terminal A — controlador (fica a correr; Ctrl+C para terminar)
 python controlador.py
 
-# 2) terminal B — administrador admin1 envia comandos
-python admin.py --id admin1 enviar router-braga "set vlan 20"
+# 2) terminal B — administrador admin1 envia comandos            ## enunciado tabela 1
+python admin.py --id admin1 enviar router-braga "set vlan 20"   
 python admin.py --id admin1 enviar router-braga "get vlan"
 python admin.py --id admin1 enviar router-braga "show"
 python admin.py --id admin1 listar
