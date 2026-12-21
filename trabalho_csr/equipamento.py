@@ -70,6 +70,10 @@ class Equipamento:
         return payload, ce
 
     def obter_pendentes(self):
+        with c.bloqueio_ficheiro(self.dir / ".estado.lock"):
+            return self._obter_pendentes_bloqueado()
+
+    def _obter_pendentes_bloqueado(self):
         try:
             estado_http, resp = self.cli.pedir("POST", "/equip/obter_pendentes", {})
         except OSError as e:
@@ -114,8 +118,12 @@ class Equipamento:
             log(f"  [EXECUTADO] cmd {id_cmd} de {payload['id_admin']}: "
                 f"{payload['instrucao']!r}")
 
-    # -- reportar -------------------------------------------------------------
+        # -- reportar -------------------------------------------------------------
     def reportar(self, id_cmd):
+        with c.bloqueio_ficheiro(self.dir / ".estado.lock"):
+            return self._reportar_bloqueado(id_cmd)
+
+    def _reportar_bloqueado(self, id_cmd):
         estado = self._estado()
         reg = next((r for r in estado["executados"].values()
                     if r["id_cmd"] == int(id_cmd) and r["resultado"] is not None), None)
@@ -142,7 +150,6 @@ class Equipamento:
             return True
         log(f"  [FALHOU] cmd {id_cmd}: {est} {resp.get('erro')}")
         return False
-
     def sincronizar(self):
         self.obter_pendentes()
         for r in sorted(self._estado()["executados"].values(), key=lambda x: x["id_cmd"]):

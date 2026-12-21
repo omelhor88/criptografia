@@ -366,6 +366,35 @@ def main():
         r = A.adm("admin1", f"resultado_{i2}")
         teste("com o estado original tudo volta a verificar", "verificação:    OK" in r.stdout)
 
+        # Sem o registo local, o administrador não deve confiar no mapeamento
+        # entre o ID atribuído pelo controlador e o comando originalmente enviado.
+        f_local = A.raiz / "entidades" / "admin1" / "comandos_enviados.json"
+        reg_local = c.ler_json(f_local, {})
+        reg_sem_i2 = dict(reg_local)
+        reg_sem_i2.pop(str(i2), None)
+        c.escrever_json(f_local, reg_sem_i2)
+        r = A.adm("admin1", f"resultado_{i2}")
+        teste("resultado recusado quando falta o registo local",
+              r.returncode == 2 and "registo local" in r.stderr, r.stderr)
+        c.escrever_json(f_local, reg_local)
+
+        # Execução concorrente: duas instâncias do mesmo equipamento consultam
+        # simultaneamente. O bloqueio local deve permitir uma única execução.
+        print("\n== 6b. Concorrência no equipamento ==")
+        concurrent_id = id_do_envio(
+            A.adm("admin1", "enviar", "switch-porto", "set concurrent 1").stdout)
+        cmd_eq = [PY, str(AQUI / "equipamento.py"), "--raiz", str(A.raiz),
+                  "--porta", str(A.porta), "--id", "switch-porto", "obter_pendentes"]
+        p1 = subprocess.Popen(cmd_eq, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        p2 = subprocess.Popen(cmd_eq, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        o1, e1 = p1.communicate(timeout=30)
+        o2, e2 = p2.communicate(timeout=30)
+        execucoes = (o1 + o2).count("[EXECUTADO]")
+        teste("duas instâncias simultâneas executam o mesmo comando apenas uma vez",
+              p1.returncode == 0 and p2.returncode == 0 and execucoes == 1,
+              f"{o1}{e1}{o2}{e2}")
+        A.eq("switch-porto", f"reportar_{concurrent_id}")
+
         # ---------------------------------------------------------------- 7
         print("\n== 7. Cancelamento ==")
         cx = id_do_envio(A.adm("admin1", "enviar", "switch-porto", "set y 1").stdout)
@@ -377,6 +406,16 @@ def main():
         teste("não se cancela duas vezes / só pendentes", r.returncode != 0 and "409" in r.stderr)
         r = A.adm("admin1", f"cancelar_{i2}")
         teste("não se cancela comando já executado", r.returncode != 0 and "409" in r.stderr)
+
+        # Depois de disponibilizado ao equipamento, o cancelamento tem de ser
+        # recusado para não indicar "cancelado" algo que pode já ter sido executado.
+        entregue_id = id_do_envio(
+            A.adm("admin1", "enviar", "switch-porto", "set delivered 1").stdout)
+        A.eq("switch-porto", "obter_pendentes")
+        r = A.adm("admin1", f"cancelar_{entregue_id}")
+        teste("não se cancela comando já disponibilizado ao equipamento",
+              r.returncode != 0 and "409" in r.stderr, r.stderr)
+        A.eq("switch-porto", f"reportar_{entregue_id}")
 
         # ---------------------------------------------------------------- 8
         print("\n== 8. Validação de instruções ==")
