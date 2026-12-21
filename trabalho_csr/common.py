@@ -132,9 +132,19 @@ def bloqueio_ficheiro(caminho, timeout=60):
                         raise TimeoutError(f"tempo esgotado ao bloquear {caminho}")
                     time.sleep(0.05)
         else:
+            import errno
             import fcntl
-            fcntl.flock(f.fileno(), fcntl.LOCK_EX)
-            bloqueado = True
+            limite = time.monotonic() + timeout
+            while not bloqueado:
+                try:
+                    fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    bloqueado = True
+                except OSError as e:
+                    if e.errno not in (errno.EACCES, errno.EAGAIN):
+                        raise
+                    if time.monotonic() >= limite:
+                        raise TimeoutError(f"tempo esgotado ao bloquear {caminho}")
+                    time.sleep(0.05)
         try:
             yield
         finally:
