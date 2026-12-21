@@ -18,7 +18,7 @@ Administradores e equipamentos nunca comunicam diretamente.
 | `admin.py` | Cliente do administrador: `enviar`, `listar`, `resultado_<id_cmd>`, `cancelar_<id_cmd>`. |
 | `equipamento.py` | Cliente do equipamento: `obter_pendentes`, `reportar_<id_cmd>` (+ `sincronizar`, `ciclo`). |
 | `common.py` | Criptografia, verificação de certificados, validação de instruções, cliente TLS. |
-| `testes.py` | Testes incluindo ataques (60 verificações). |
+| `testes.py` | Testes incluindo ataques (59 verificações). |
 
 ## Execução rápida (demonstração)
 
@@ -106,7 +106,7 @@ python testes.py
 ```
 
 Cria uma instalação temporária, arranca o controlador numa porta livre e executa
-60 verificações: fluxo normal, controlo de acesso, autenticação TLS, ataques de
+59 verificações: fluxo normal, controlo de acesso, autenticação TLS, ataques de
 um controlador malicioso (alterar instrução, redirecionar, forjar, repetir,
 adulterar ou trocar resultados), cancelamento, validação de instruções e
 revogação. Termina com código 0 se tudo passar.
