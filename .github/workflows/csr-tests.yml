@@ -1,0 +1,39 @@
+name: CSR tests
+
+on:
+  pull_request:
+    paths:
+      - "trabalho_csr/**"
+      - ".github/workflows/csr-tests.yml"
+  push:
+    branches:
+      - "review/correcoes-csr"
+    paths:
+      - "trabalho_csr/**"
+      - ".github/workflows/csr-tests.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.13"]
+    defaults:
+      run:
+        working-directory: trabalho_csr
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Compile Python files
+        run: python -m py_compile admin.py common.py controlador.py equipamento.py setup_pki.py testes.py
+      - name: Run end-to-end and security tests
+        run: python testes.py
