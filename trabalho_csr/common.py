@@ -21,6 +21,8 @@ import os
 import re
 import ssl
 import tempfile
+import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -100,6 +102,50 @@ def escrever_json(caminho, obj):
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, caminho)
+
+
+@contextmanager
+def bloqueio_ficheiro(caminho, timeout=60):
+    """
+    Bloqueio exclusivo entre processos para proteger atualizações do estado local.
+    Usa flock em sistemas POSIX e locking do msvcrt no Windows.
+    O bloqueio é libertado automaticamente pelo sistema se o processo terminar.
+    """
+    caminho = Path(caminho)
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    bloqueado = False
+    with open(caminho, "a+b") as f:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0, os.SEEK_END)
+            if f.tell() == 0:
+                f.write(b"\\0")
+                f.flush()
+            limite = time.monotonic() + timeout
+            while not bloqueado:
+                f.seek(0)
+                try:
+                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                    bloqueado = True
+                except OSError:
+                    if time.monotonic() >= limite:
+                        raise TimeoutError(f"tempo esgotado ao bloquear {caminho}")
+                    time.sleep(0.05)
+        else:
+            import fcntl
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+            bloqueado = True
+        try:
+            yield
+        finally:
+            if bloqueado:
+                if os.name == "nt":
+                    import msvcrt
+                    f.seek(0)
+                    msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(f.fileno(), fcntl.LOCK_UN)
 
 
 # --------------------------------------------------------------------------
