@@ -50,7 +50,7 @@ class Admin:
     # -- enviar ---------------------------------------------------------------
     def enviar(self, equipamento, instrucao):
         try:
-            c.validar_instrucao(instrucao)
+            c.validar_instrucao(instrucao) ## função feita no common
         except c.ErroInstrucao as e:
             erro(str(e))
         sig_key = c.carregar_chave(self.dir / "sig.key")
