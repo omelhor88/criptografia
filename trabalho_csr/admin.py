@@ -139,7 +139,7 @@ def main():
                                  epilog=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--id", required=True, help="identificador do administrador")
     ap.add_argument("--raiz", default="dados")
-    ap.add_argument("--host", default="localhost")
+    ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--porta", type=int, default=8443)
     ap.add_argument("acao")
     ap.add_argument("args", nargs="*")
