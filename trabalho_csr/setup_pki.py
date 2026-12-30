@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-testes.py - Testes de ponta a ponta, incluindo cenários de ataque.
+testes.py - cenários de ataque.
 
 Cria uma instalação temporária, arranca o controlador e executa os cenários.
 Os ataques do "controlador malicioso" são simulados editando diretamente o
 ficheiro estado.json (o controlador relê-o a cada pedido).
 
-Uso:  python testes.py
+usar: python testes.py
 """
 import copy
 import os
