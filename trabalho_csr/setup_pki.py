@@ -179,6 +179,7 @@ def cmd_revogar(a):
     for t in tipos:
         f = raiz / "entidades" / a.id / f"{t}.crt"
         if not f.exists():
+          print(" Entidade não encontrada/tipo")
             continue
         cert = c.carregar_cert(f)
         if not any(r["serial"] == str(cert.serial_number) for r in rev):
